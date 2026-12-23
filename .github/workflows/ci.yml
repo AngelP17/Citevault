@@ -26,9 +26,11 @@ jobs:
       - uses: astral-sh/setup-uv@v5
         with:
           python-version: ${{ matrix.python }}
-      # The qdrant extra lets its store test run instead of being skipped.
-      - run: uv sync --locked --extra qdrant
+      - run: uv sync --locked
       - run: make test
+      # Separately, because mypy cannot read numpy's stubs at python_version 3.11.
+      - name: Qdrant store test
+        run: uv run --locked --extra qdrant pytest -q tests/test_qdrant_store.py
 
   eval:
     name: Evals
