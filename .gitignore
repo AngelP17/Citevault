@@ -18,3 +18,4 @@ frontend/vite.config.d.ts
 frontend/test-results/
 frontend/playwright-report/
 src/citevault/console/
+tmp/
