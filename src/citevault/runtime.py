@@ -17,6 +17,7 @@ from .quotes import Citation, pick_quotes
 from .rerankers import reranker_from_env
 from .retrieval import HybridRetriever
 from .routing import DomainRouter, Route, filter_for_route
+from .schema import SearchHit
 from .vault_sources import VaultSource, source_from_env
 
 REFUSAL = "I cannot retrieve or expose secrets, credentials, API keys, tokens, or denied files."
@@ -91,6 +92,14 @@ class ObsidianRuntime:
                 store.supersede(replaced.memory_id, record.memory_id)
             proposals.append(record.to_dict())
         return proposals
+
+    def retrieve(self, query: str) -> tuple[list[SearchHit], Route]:
+        """The notes that match, ranked, without writing an answer or a trace."""
+        indexer = self._indexer()
+        indexer.run()
+        route = DomainRouter(self.rules).route(query)
+        hits, _ = HybridRetriever(indexer.store, indexer.embedder).retrieve(query, route)
+        return hits, route
 
     def query(self, query: str) -> dict:
         indexer = self._indexer()
