@@ -1,0 +1,13 @@
+# Optional. Without this file, every question searches every note.
+# With it, a question that names a domain's keyword only searches that domain.
+domains:
+  kitchen:
+    folders: [Kitchen]
+    keywords: [oven, dough, starter, sourdough, bake, baking, proofer, rack, loaves, croissants]
+    preferred_skills: [incident-review]
+  business:
+    folders: [Business]
+    keywords: [supplier, order, invoice, budget, price, rent, wholesale]
+  personal:
+    folders: [Personal]
+    keywords: [birthday, holiday, vacation]

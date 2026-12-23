@@ -1,0 +1,25 @@
+{
+  "name": "demo_vault_retrieval",
+  "queries": [
+    {"query": "The oven is not reaching temperature. What do I check first?", "domain": "kitchen", "expected": ["Kitchen/Oven Runbook.md"], "forbidden": ["Business/New Oven Budget.md"]},
+    {"query": "Which breaker feeds the oven?", "domain": "kitchen", "expected": ["Kitchen/Oven Runbook.md"], "forbidden": ["Business/New Oven Budget.md"]},
+    {"query": "How do I restart the oven controller?", "domain": "kitchen", "expected": ["Kitchen/Oven Runbook.md"], "forbidden": ["Business/New Oven Budget.md"]},
+    {"query": "What caused the oven failure in March?", "domain": "kitchen", "expected": ["Kitchen/Oven Failure 12 March.md"], "forbidden": ["Business/New Oven Budget.md"]},
+    {"query": "Where is the spare door seal kept?", "domain": "unknown", "expected": ["Kitchen/Oven Failure 12 March.md"], "forbidden": []},
+    {"query": "How often do I feed the sourdough starter?", "domain": "kitchen", "expected": ["Kitchen/Sourdough Starter.md"], "forbidden": ["Business/Wholesale Prices.md"]},
+    {"query": "My starter smells like nail polish", "domain": "kitchen", "expected": ["Kitchen/Sourdough Starter.md"], "forbidden": []},
+    {"query": "What should I do with the starter when it is hot?", "domain": "kitchen", "expected": ["Kitchen/Sourdough Starter.md"], "forbidden": []},
+    {"query": "Which croissants do we cut if we lose oven space?", "domain": "kitchen", "expected": ["Kitchen/Croissant Schedule.md"], "forbidden": ["Business/New Oven Budget.md"]},
+    {"query": "What day do we laminate dough?", "domain": "kitchen", "expected": ["Kitchen/Croissant Schedule.md"], "forbidden": []},
+    {"query": "How warm should the proofer be?", "domain": "kitchen", "expected": ["Kitchen/Croissant Schedule.md"], "forbidden": []},
+    {"query": "When does the supplier deliver flour?", "domain": "business", "expected": ["Business/Flour Orders.md"], "forbidden": ["Kitchen/Sourdough Starter.md"]},
+    {"query": "How many bags of bread flour are in a normal order?", "domain": "business", "expected": ["Business/Flour Orders.md"], "forbidden": ["Kitchen/Sourdough Starter.md"]},
+    {"query": "What price do cafes pay for a loaf?", "domain": "business", "expected": ["Business/Wholesale Prices.md"], "forbidden": []},
+    {"query": "What is the minimum wholesale order?", "domain": "business", "expected": ["Business/Wholesale Prices.md"], "forbidden": []},
+    {"query": "What is the budget for a replacement oven?", "domain": "unknown", "expected": ["Business/New Oven Budget.md"], "forbidden": ["Kitchen/Oven Runbook.md"]},
+    {"query": "Where did Lucía suggest for the holiday?", "domain": "personal", "expected": ["Personal/Holiday Ideas.md"], "forbidden": ["Business/Flour Orders.md"]},
+    {"query": "¿A cuántos grados se hornea el pan de maíz?", "domain": "unknown", "expected": ["Kitchen/Receta de Pan de Maíz.md"], "forbidden": []},
+    {"query": "The big heater for the bread is broken, now what?", "domain": "unknown", "expected": ["Kitchen/Oven Runbook.md", "Kitchen/Oven Failure 12 March.md"], "forbidden": []},
+    {"query": "Equipment broke this morning, how do we write it up?", "domain": "unknown", "expected": ["Agent Skills/incident-review.md"], "forbidden": []}
+  ]
+}
