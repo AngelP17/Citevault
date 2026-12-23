@@ -10,8 +10,8 @@ from .embeddings import EmbeddingModel, embedding_fingerprint, embedding_model_f
 from .graph import build_graph_manifest
 from .index_lock import IndexLock
 from .manifest import Manifest
-from .schema import IndexedVault
-from .security import SecretGate
+from .schema import Document, IndexedVault
+from .security import GateDecision, SecretGate
 from .state import manifest_path as default_manifest_path
 from .vault_sources import FilesystemVaultSource, VaultSource
 from .vectorstore import MemoryStore, QdrantStore, SQLiteStore, store_from_env
@@ -47,6 +47,9 @@ class IncrementalIndexer:
         self.embedder = embedder or embedding_model_from_env()
         self.store = store or store_from_env()
         self.vault_source = vault_source or FilesystemVaultSource(vault_root)
+        # Parsed note and secret-gate decision, by path and content hash, so an
+        # unchanged note is not parsed or scanned again on the next run.
+        self._checked: dict[tuple[str, str], tuple[Document, GateDecision]] = {}
 
     def run(self) -> tuple[IndexedVault, IndexStats]:
         with IndexLock():
@@ -61,14 +64,25 @@ class IncrementalIndexer:
             stats.chunks_deleted += len(stale_chunks)
         documents = []
         current_paths: set[str] = set()
+        checked: dict[tuple[str, str], tuple[Document, GateDecision]] = {}
         for vault_file in self.vault_source.list_markdown():
             stats.scanned += 1
             relative = vault_file.path
             current_paths.add(relative)
-            doc = load_markdown_text(vault_file.text, relative)
-            decision = self.gate.check(relative, doc.text, doc.frontmatter)
+            key = (relative, vault_file.content_hash)
+            cached = self._checked.get(key)
+            if cached is None:
+                doc = load_markdown_text(vault_file.text, relative)
+                cached = (doc, self.gate.check(relative, doc.text, doc.frontmatter))
+            checked[key] = cached
+            doc, decision = cached
             if not decision.allowed:
                 stats.skipped_files += 1
+                # A note that was allowed before and is held back now must leave the index.
+                held_back = self.manifest.files.pop(relative, {}).get("chunk_ids", [])
+                if held_back:
+                    self.store.delete(held_back)
+                    stats.chunks_deleted += len(held_back)
                 continue
             documents.append(doc)
             file_hash = vault_file.content_hash
@@ -106,6 +120,7 @@ class IncrementalIndexer:
         deleted = self.manifest.remove_missing(current_paths)
         self.store.delete(deleted)
         stats.chunks_deleted += len(deleted)
+        self._checked = checked
         self.manifest.save()
         graph_nodes = build_graph_manifest(documents, self.rules)
         indexed = IndexedVault(

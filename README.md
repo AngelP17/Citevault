@@ -39,7 +39,7 @@ To have a model write the answer from those passages, set `CITEVAULT_LLM_PROVIDE
 
 - Default search matches words, not meaning. "Heater" will not find "oven" unless you set up an embedding provider.
 - The secret gate matches patterns. It can miss a secret, and it refuses any question that contains words like "token" or "password".
-- Every question reads the whole vault again. It has not been tested on very large vaults.
+- A one-shot `citevault ask` reads and indexes the whole vault each time, about 0.9 s on 2,000 notes. `citevault serve` keeps the index between questions and rereads only notes that changed, about 90 ms a question after the first. `make bench` times it on a generated 2,000-note vault.
 - There is no MCP server yet.
 - `make eval` runs 20 questions over 12 notes. It catches regressions and says nothing about quality on your notes.
 

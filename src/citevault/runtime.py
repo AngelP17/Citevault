@@ -1,10 +1,11 @@
 from __future__ import annotations
 
 import os
+import threading
 from pathlib import Path
 
 from .confidence import compute_confidence, query_requests_secret
-from .config import load_rules
+from .config import VaultRules, load_rules
 from .context import ContextComposer
 from .graph import GraphExpander
 from .indexer import IncrementalIndexer
@@ -26,16 +27,53 @@ def _normalized(text: object) -> str:
     return " ".join(str(text).lower().split())
 
 
+_INDEXERS: dict[tuple, IncrementalIndexer] = {}
+_INDEXERS_LOCK = threading.Lock()
+
+
+def _settings_key() -> tuple:
+    """Every setting that can change how a vault is read or indexed."""
+    return tuple(sorted((name, value) for name, value in os.environ.items() if name.startswith(("CITEVAULT_", "OBSIDIAN_", "MCPORTER_"))))
+
+
+def shared_indexer(vault_root: Path, rules: VaultRules) -> IncrementalIndexer:
+    """One indexer per vault and settings, kept for the life of the process.
+
+    A one-shot CLI call gains nothing from this. A server answering many
+    questions keeps its index in memory and only reads notes that changed.
+    """
+    key = (str(vault_root.resolve()), _settings_key())
+    with _INDEXERS_LOCK:
+        indexer = _INDEXERS.get(key)
+        if indexer is None or indexer.rules != rules:
+            indexer = IncrementalIndexer(vault_root, vault_source=source_from_env(vault_root), rules=rules)
+            _INDEXERS.clear()
+            _INDEXERS[key] = indexer
+        return indexer
+
+
+def clear_shared_indexers() -> None:
+    with _INDEXERS_LOCK:
+        _INDEXERS.clear()
+
+
 def capture_enabled() -> bool:
     """Off by default: asking a question must never write to the vault."""
     return os.getenv("CITEVAULT_MEMORY_CAPTURE", "0").strip().lower() in {"1", "true", "yes", "on"}
 
 
 class ObsidianRuntime:
-    def __init__(self, vault_root: Path, vault_source: VaultSource | None = None):
+    def __init__(self, vault_root: Path, vault_source: VaultSource | None = None, reuse_index: bool = False):
         self.vault_root = vault_root
         self.vault_source = vault_source or source_from_env(vault_root)
         self.rules = load_rules(vault_root)
+        # Only for the default source: a caller that passes its own source owns its lifetime.
+        self.reuse_index = reuse_index and vault_source is None
+
+    def _indexer(self) -> IncrementalIndexer:
+        if self.reuse_index:
+            return shared_indexer(self.vault_root, self.rules)
+        return IncrementalIndexer(self.vault_root, vault_source=self.vault_source, rules=self.rules)
 
     def _propose_memory(self, store: MemoryStore, query: str, answer: str, answer_id: str, route: Route) -> list[dict]:
         """Save a draft for a person to approve. Only runs when capture is on."""
@@ -55,7 +93,7 @@ class ObsidianRuntime:
         return proposals
 
     def query(self, query: str) -> dict:
-        indexer = IncrementalIndexer(self.vault_root, vault_source=self.vault_source, rules=self.rules)
+        indexer = self._indexer()
         indexed, stats = indexer.run()
         route = DomainRouter(self.rules).route(query)
         reranker = reranker_from_env()

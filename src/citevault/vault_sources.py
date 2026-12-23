@@ -86,17 +86,30 @@ class FilesystemVaultSource:
     def __init__(self, root: Path):
         self.root = root
         self._skip_parts = filesystem_skip_parts(root)
+        # A note is read again only when its file changes. Kept for as long as
+        # this source lives, which in a long-running server is across questions.
+        self._seen: dict[Path, tuple[tuple[int, int, int, int], VaultFile]] = {}
 
     def list_markdown(self) -> list[VaultFile]:
         files: list[VaultFile] = []
+        seen: dict[Path, tuple[tuple[int, int, int, int], VaultFile]] = {}
         for path in sorted(self.root.rglob("*.md")):
             relative_parts = path.relative_to(self.root).parts
             if any(part.startswith(".") for part in relative_parts):
                 continue
             if any(part in self._skip_parts for part in relative_parts):
                 continue
-            text = read_text_safe(path)
-            files.append(VaultFile(normalize_path(path, self.root), text, content_hash(text)))
+            info = path.stat()
+            signature = (info.st_mtime_ns, info.st_ctime_ns, info.st_size, info.st_ino)
+            cached = self._seen.get(path)
+            if cached is not None and cached[0] == signature:
+                vault_file = cached[1]
+            else:
+                text = read_text_safe(path)
+                vault_file = VaultFile(normalize_path(path, self.root), text, content_hash(text))
+            seen[path] = (signature, vault_file)
+            files.append(vault_file)
+        self._seen = seen
         return files
 
     def read_file(self, path: str) -> str:
