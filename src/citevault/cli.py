@@ -14,7 +14,6 @@ from .export.sanitized_vault import export_sanitized_vault
 from .indexer import IncrementalIndexer
 from .memory import MemoryStore
 from .observability import read_traces
-from .retrieval import HybridRetriever
 from .routing import DomainRouter
 from .runtime import ObsidianRuntime
 from .security import SecretGate
@@ -91,12 +90,7 @@ def cmd_route(args: argparse.Namespace) -> int:
 
 
 def cmd_retrieve(args: argparse.Namespace) -> int:
-    vault = resolve_vault(args)
-    rules = load_rules(vault)
-    indexer = IncrementalIndexer(vault, vault_source=source_from_env(vault), rules=rules)
-    indexer.run()
-    route = DomainRouter(rules).route(args.query)
-    hits, _ = HybridRetriever(indexer.store, indexer.embedder).retrieve(args.query, route)
+    hits, route = ObsidianRuntime(resolve_vault(args)).retrieve(args.query)
     emit({"route": route, "hits": [{"source": hit.chunk.path, "score": round(hit.score, 4), "reason": hit.reason} for hit in hits]})
     return 0
 
@@ -136,6 +130,18 @@ def cmd_serve(args: argparse.Namespace) -> int:
         print("The web console is not built, so only the API is available. Build it with: make console", file=sys.stderr)
     print(f"Citevault is reading {vault} at http://{args.host}:{args.port}", file=sys.stderr)
     uvicorn.run(app, host=args.host, port=args.port, log_level="warning")
+    return 0
+
+
+def cmd_mcp(args: argparse.Namespace) -> int:
+    vault = resolve_vault(args)
+    try:
+        import mcp  # noqa: F401
+
+        from .mcp_server import serve_stdio
+    except ImportError as exc:
+        raise UsageError("the MCP server needs the mcp extra: pip install 'citevault[mcp]' or uv sync --extra mcp") from exc
+    serve_stdio(vault)
     return 0
 
 
@@ -247,6 +253,7 @@ def build_parser() -> argparse.ArgumentParser:
     serve = add("serve", cmd_serve, "Run the web console and its API.")
     serve.add_argument("--host", default="127.0.0.1")
     serve.add_argument("--port", type=int, default=8765)
+    add("mcp", cmd_mcp, "Run a read-only MCP server over stdio, with ask and retrieve tools.")
     add("doctor", cmd_doctor, "Check the vault, its rules and the secret gate.")
     add("export", cmd_export, "Copy the vault without anything the secret gate holds back.").add_argument("--out", required=True)
     add("trace", cmd_trace, "Show how a past answer was found.").add_argument("answer_id")

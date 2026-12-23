@@ -24,7 +24,13 @@ uv run citevault ask "How often do I feed the starter?" --vault ~/Notes --json
 uv run citevault serve --vault ~/Notes
 ```
 
-Any agent that can run a command can use the `--json` form.
+Any agent that can run a command can use the `--json` form. Agents that speak MCP can use the read-only server instead, with `ask` and `retrieve` tools:
+
+```sh
+uv run --extra mcp citevault mcp --vault ~/Notes
+```
+
+[docs/mcp.md](docs/mcp.md) has setup steps for Hermes Agent, OpenClaw and Grok Build.
 
 ## What it does
 
@@ -39,8 +45,7 @@ To have a model write the answer from those passages, set `CITEVAULT_LLM_PROVIDE
 
 - Default search matches words, not meaning. "Heater" will not find "oven" unless you set up an embedding provider.
 - The secret gate matches patterns. It can miss a secret, and it refuses any question that contains words like "token" or "password".
-- A one-shot `citevault ask` reads and indexes the whole vault each time, about 0.9 s on 2,000 notes. `citevault serve` keeps the index between questions and rereads only notes that changed, about 90 ms a question after the first. `make bench` times it on a generated 2,000-note vault.
-- There is no MCP server yet.
+- A one-shot `citevault ask` reads and indexes the whole vault each time, about 0.9 s on 2,000 notes. `citevault serve` and `citevault mcp` keep the index between questions and rereads only notes that changed, about 90 ms a question after the first. `make bench` times it on a generated 2,000-note vault.
 - `make eval` runs 20 questions over 12 notes. It catches regressions and says nothing about quality on your notes.
 
 MIT licensed.
