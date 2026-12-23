@@ -19,7 +19,7 @@ from .graph import build_graph_manifest, build_link_index
 from .indexer import IncrementalIndexer
 from .memory import MemoryStore
 from .observability import read_traces
-from .runtime import ObsidianRuntime, capture_enabled
+from .runtime import ObsidianRuntime, capture_enabled, clear_shared_indexers
 from .security import SecretGate
 from .state import demo_vault, manifest_path, report_dir
 from .vault_sources import source_from_env
@@ -135,7 +135,7 @@ def status() -> dict:
 @app.post("/api/ask")
 def ask(request: AskRequest) -> dict:
     with _ASK_LOCK:
-        result = ObsidianRuntime(active_vault()).query(request.query)
+        result = ObsidianRuntime(active_vault(), reuse_index=True).query(request.query)
     # The trace has the per-stage detail that the console shows.
     trace = next((row for row in read_traces(limit=50) if row["answer_id"] == result["answer_id"]), {})
     return _jsonable({**trace, "index_stats": result["index_stats"], "memory_proposal": result["memory_proposal"]})
@@ -188,6 +188,7 @@ def index_state() -> dict:
 def rebuild_index() -> dict:
     vault = active_vault()
     with _ASK_LOCK:
+        clear_shared_indexers()
         _, stats = IncrementalIndexer(vault, vault_source=source_from_env(vault)).run()
     _DOCS_CACHE.clear()
     return _jsonable(stats)
